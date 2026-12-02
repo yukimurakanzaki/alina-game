@@ -1,0 +1,16 @@
+{
+  "name": "Dunia Alina",
+  "short_name": "Dunia Alina",
+  "description": "Game hewan dan benda rumah untuk anak 3 tahun / Animal and home game for a 3-year-old",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#bfe6ff",
+  "theme_color": "#bfe6ff",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
