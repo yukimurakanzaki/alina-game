@@ -1,7 +1,7 @@
 {
   "name": "Dunia Alina",
   "short_name": "Dunia Alina",
-  "description": "Game hewan dan benda rumah untuk anak 3 tahun / Animal and home game for a 3-year-old",
+  "description": "Game hewan, benda rumah dan puzzle jalan untuk anak 3 tahun / Animal, home and road puzzle games for a 3-year-old",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

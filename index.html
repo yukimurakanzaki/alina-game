@@ -75,6 +75,30 @@ button:focus-visible{outline:5px solid var(--berry);outline-offset:3px}
 .burst{position:fixed;inset:0;pointer-events:none;z-index:5}
 .burst i{position:absolute;width:18px;height:18px;border-radius:4px;animation:fly 1.2s ease-out forwards}
 @keyframes fly{to{transform:translate(var(--dx),var(--dy)) rotate(540deg);opacity:0}}
+/* ---- road puzzle ---- */
+.cat.road{background:#fff3c4}
+.roadarea{flex:1;min-height:0;display:grid;place-items:center}
+.board{position:relative;display:grid;grid-template-columns:repeat(var(--c),var(--s));grid-auto-rows:var(--s)}
+.tile{position:relative;padding:0;display:block;width:var(--s);height:var(--s)}
+.tile .face{position:absolute;inset:4px;border-radius:22%;background:#9fd57c;overflow:hidden}
+.tile.turn .face{background:#c4ec9f;border:4px solid #fff;box-shadow:0 5px 0 var(--shadow)}
+.tile.turn:active .face{transform:translateY(3px);box-shadow:0 2px 0 var(--shadow)}
+.tile.ok .face{border-color:#ffe28a}
+.tile svg{position:absolute;inset:0;width:100%;height:100%}
+.tile .spin{position:absolute;inset:0;transition:transform .25s ease}
+.tile.hint .face{animation:glow 1s ease-in-out infinite}
+@keyframes glow{0%,100%{box-shadow:0 5px 0 var(--shadow),0 0 0 0 rgba(255,111,145,.0)}50%{box-shadow:0 5px 0 var(--shadow),0 0 0 10px rgba(255,111,145,.55)}}
+.rd{fill:#8a96a3}.rdl{stroke:#fff}
+.board.done .rd{fill:#f2b53a;transition:fill .4s}
+.who{position:absolute;left:0;top:0;width:var(--s);height:var(--s);pointer-events:none;display:grid;place-items:center;
+  transform:translate(calc((var(--x) + var(--o,0)) * var(--s)),calc(var(--y) * var(--s)));transition:transform .45s ease-in-out;z-index:2}
+.who svg{width:78%;height:78%;filter:drop-shadow(0 4px 0 rgba(45,58,42,.25))}
+.who.step svg{animation:hop .45s ease}
+.who.happy svg{animation:hop .5s ease 4}
+@keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-14%)}}
+.heart{position:absolute;left:0;top:0;width:var(--s);height:var(--s);display:grid;place-items:center;z-index:3;pointer-events:none;
+  transform:translate(calc(var(--x) * var(--s)),calc((var(--y) - .55) * var(--s)))}
+.heart svg{width:55%;animation:pop .8s ease infinite}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 
@@ -208,13 +232,19 @@ const W = {
     yes:n=>`Hebat! Itu ${n.toLowerCase()}!`, no:(n,t)=>`Ini ${n.toLowerCase()}. Mana ${t.toLowerCase()}?`, noSound:n=>`Ini ${n.toLowerCase()}. Dengar lagi!`,
     noColor:(c,t)=>`Ini ${c}. Mana yang ${t}?`, done:"Hore! Pintar sekali!", up:"Level baru!",
     hint:"Untuk orang tua: nyalakan suara. Ketuk Level untuk mengganti tingkat.",
-    noVoice:"Suara nama tidak jalan di sini. Buka di Chrome supaya nama hewan dan benda terdengar.", voice:"id-ID" },
+    noVoice:"Suara nama tidak jalan di sini. Buka di Chrome supaya nama hewan dan benda terdengar.", voice:"id-ID",
+    roadTitle:"Cari Teman", roadFind:n=>`Cari ${n.toLowerCase()}!`,
+    roadGo:n=>`Bantu Alina ketemu ${n.toLowerCase()}! Ketuk jalannya supaya berputar.`,
+    roadHint:"Ketuk yang ini!", roadWin:n=>`Hore! Alina ketemu ${n.toLowerCase()}!` },
   en:{ title:`Alina's <span>World</span>`, listen:"Listen", play:"Play", level:"Level",
     says:(n,s)=>s?`${n}. ${s}!`:`${n}!`, where:n=>`Where is the ${n.toLowerCase()}?`, whereColor:(n,c)=>`Where is the ${c} ${n.toLowerCase()}?`,
     yes:n=>`Yay! That's the ${n.toLowerCase()}!`, no:(n,t)=>`That's the ${n.toLowerCase()}. Where is the ${t.toLowerCase()}?`, noSound:n=>`That's the ${n.toLowerCase()}. Listen again!`,
     noColor:(c,t)=>`That's ${c}. Where is the ${t} one?`, done:"Hooray! Well done!", up:"New level!",
     hint:"For grown-ups: turn the sound on. Tap Level to change difficulty.",
-    noVoice:"Spoken names don't work here. Open the game in Chrome to hear them.", voice:"en-US" }
+    noVoice:"Spoken names don't work here. Open the game in Chrome to hear them.", voice:"en-US",
+    roadTitle:"Find a Friend", roadFind:n=>`Find the ${n.toLowerCase()}!`,
+    roadGo:n=>`Help Alina meet the ${n.toLowerCase()}! Tap the road to turn it.`,
+    roadHint:"Tap this one!", roadWin:n=>`Yay! Alina found the ${n.toLowerCase()}!` }
 };
 
 /* ---- state & storage ---- */
@@ -276,11 +306,12 @@ function home(){
   hush();
   app.innerHTML = `<div class="bar"><div class="spacer"></div>${langToggle()}</div>
   <div class="home"><h1>${T().title}</h1>
-    <div class="row">${Object.entries(CATS).map(([k,c])=>`<button class="cat" data-c="${k}">${c.items[c.cover].art(c.items[c.cover].color)}${c[lang]}</button>`).join("")}</div>
+    <div class="row">${Object.entries(CATS).map(([k,c])=>`<button class="cat" data-c="${k}">${c.items[c.cover].art(c.items[c.cover].color)}${c[lang]}</button>`).join("")}<button class="cat road" id="g-road">${ROAD_COVER}${T().roadTitle}</button></div>
     ${canSpeak?"":`<p class="warn">${T().noVoice}</p>`}
     <p class="hint">${T().hint}</p></div>`;
   wire(null, home);
-  app.querySelectorAll(".cat").forEach(b=>b.onclick=()=>{ ac(); catMenu(b.dataset.c); });
+  app.querySelectorAll(".cat[data-c]").forEach(b=>b.onclick=()=>{ ac(); catMenu(b.dataset.c); });
+  app.querySelector("#g-road").onclick=()=>{ ac(); startRoad(); };
 }
 
 function catMenu(cat){
@@ -380,7 +411,216 @@ function pick(el, ch){
 }
 function showUp(text){ const d=document.createElement("div"); d.className="levelup"; d.innerHTML=`<div>${text}</div>`; document.body.appendChild(d); setTimeout(()=>d.remove(),2600); }
 
-addEventListener("resize", ()=>{ const g=app.querySelector(".grid"); if(g) g.style.setProperty("--cols", cols(g.children.length)); });
+/* =========================================================
+   GAME 2: "Cari Teman / Find a Friend" road puzzle.
+   Alina stands at the start, an animal friend waits at the goal.
+   Tapping a road tile turns it a quarter turn; when the road joins
+   up, Alina walks to her friend. No fail state, no timer.
+   ROAD_LEVELS: rows, cols, how many tiles start turned the wrong way,
+   decoy = extra loose road tiles, lock = correct tiles stop turning.
+   ========================================================= */
+const ROAD_LEVELS = [
+  {r:1,c:3,turn:1,lock:true},
+  {r:2,c:2,turn:1,lock:true},
+  {r:2,c:3,turn:2,lock:true},
+  {r:3,c:3,turn:2,lock:true},
+  {r:3,c:3,turn:3,lock:true},
+  {r:4,c:3,turn:3},
+  {r:4,c:3,turn:4,decoy:1},
+  {r:4,c:4,turn:5,decoy:2}
+];
+const ROAD_STARS = 3;
+const GIRL = svg(`<circle cx="40" cy="96" r="22" fill="#3b2a20"/><circle cx="160" cy="96" r="22" fill="#3b2a20"/>
+  <circle cx="48" cy="72" r="10" fill="#ff6f91"/><circle cx="152" cy="72" r="10" fill="#ff6f91"/>
+  <circle cx="100" cy="106" r="60" fill="#ffd9b8"/>
+  <path d="M40 104 Q36 40 100 38 Q164 40 160 104 Q150 66 116 64 Q108 80 84 82 Q60 82 52 72 Q42 84 40 104Z" fill="#3b2a20"/>
+  ${eyes(110,22)}${cheeks(132)}<path d="M84 138 Q100 154 116 138" stroke="#2d2a26" stroke-width="5" fill="none" stroke-linecap="round"/>`);
+const HEART = `<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" fill="#ff6f91" stroke="#fff" stroke-width="1.5"/></svg>`;
+const DIRS = [[-1,0],[0,1],[1,0],[0,-1]]; // N E S W
+const rotM = (m,r) => { r=((r%4)+4)%4; return ((m<<r)|(m>>(4-r)))&15; };
+function roadSvg(m){
+  const arm = ["M32 0h36v50H32z","M50 32h50v36H50z","M32 50h36v50H32z","M0 32h50v36H0z"];
+  const ln = ["M50 50V0","M50 50H100","M50 50V100","M50 50H0"];
+  const ds = [0,1,2,3].filter(d=>m>>d&1);
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${ds.map(d=>`<path class="rd" d="${arm[d]}"/>`).join("")}<circle class="rd" cx="50" cy="50" r="18"/>
+    ${ds.map(d=>`<path class="rdl" d="${ln[d]}" stroke-width="4" stroke-dasharray="7 7" stroke-linecap="round" fill="none"/>`).join("")}</svg>`;
+}
+const DECO = [
+  `<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="45" y="56" width="10" height="28" rx="4" fill="#8a5a32"/><circle cx="50" cy="42" r="26" fill="#5fb548"/><circle cx="42" cy="34" r="8" fill="#7fcf63"/></svg>`,
+  `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 52v30" stroke="#4e9a3a" stroke-width="5"/>${[0,72,144,216,288].map(a=>`<circle cx="50" cy="32" r="11" fill="#ff8fab" transform="rotate(${a} 50 46)"/>`).join("")}<circle cx="50" cy="46" r="9" fill="#ffc93c"/></svg>`,
+  `<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="56" rx="34" ry="22" fill="#6cc4f0"/><ellipse cx="42" cy="50" rx="12" ry="5" fill="#fff" opacity=".6"/></svg>`,
+  `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="34" cy="60" r="16" fill="#4fa83e"/><circle cx="66" cy="60" r="16" fill="#4fa83e"/><circle cx="50" cy="48" r="18" fill="#5fb548"/></svg>`
+];
+const ROAD_COVER = `<svg viewBox="0 0 200 200" aria-hidden="true"><rect x="10" y="10" width="180" height="180" rx="36" fill="#9fd57c"/>
+  <path d="M30 150 H110 Q150 150 150 110 V30" stroke="#8a96a3" stroke-width="46" fill="none"/>
+  <path d="M30 150 H110 Q150 150 150 110 V30" stroke="#fff" stroke-width="5" stroke-dasharray="11 11" fill="none"/>
+  <g transform="translate(6 104) scale(.42)">${GIRL.replace(/<\/?svg[^>]*>/g,"")}</g>
+  <g transform="translate(108 0) scale(.42)">${CATS.animals.items.duck.art().replace(/<\/?svg[^>]*>/g,"")}</g></svg>`;
+
+const roadSfx = {
+  turn:()=>tone({type:"triangle",f:[[0,620],[1,880]],dur:.09,filt:3000,gain:.22,attack:.005}),
+  fit:()=>[784,1047].forEach((n,i)=>tone({type:"sine",t0:i*.07,f:[[0,n],[1,n]],dur:.22,filt:5000,gain:.2,attack:.005,decay:true})),
+  step:()=>tone({type:"sine",f:[[0,300],[1,220]],dur:.1,filt:1500,gain:.25,attack:.005})
+};
+
+let RG = null, roadTimers = [];
+const later = (fn,ms) => roadTimers.push(setTimeout(fn,ms));
+const stopRoad = () => { roadTimers.forEach(clearTimeout); roadTimers=[]; };
+
+function startRoad(){
+  stopRoad();
+  RG = { level: Math.min(store.get("level-road",0), ROAD_LEVELS.length-1), stars:0, lastFriend:null };
+  newPuzzle();
+}
+
+function buildPuzzle(L){
+  const R=L.r, C=L.c, key=(r,c)=>r*C+c, rnd=n=>Math.floor(Math.random()*n);
+  const dist=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1]);
+  for(let tries=0; tries<400; tries++){
+    let s,g;
+    if(R>C){ s=[0,rnd(C)]; g=[R-1,rnd(C)]; } else { s=[rnd(R),0]; g=[rnd(R),C-1]; }
+    // random walk from s to g, leaning toward g
+    const path=[s], seen=new Set([key(...s)]); let cur=s;
+    while(!(cur[0]===g[0]&&cur[1]===g[1]) && path.length < R*C){
+      let nb = shuffle(DIRS.map(([dr,dc])=>[cur[0]+dr,cur[1]+dc])).filter(([r,c])=>r>=0&&c>=0&&r<R&&c<C&&!seen.has(key(r,c)));
+      if(!nb.length) break;
+      const n = Math.random()<.65 ? nb.sort((a,b)=>dist(a,g)-dist(b,g))[0] : nb[0];
+      path.push(n); seen.add(key(...n)); cur=n;
+    }
+    const mid = path.length-2;
+    if(!(cur[0]===g[0]&&cur[1]===g[1]) || mid < L.turn || path.length > R+C+2) continue;
+    // cells
+    const cells = Array.from({length:R*C},(_,i)=>({r:Math.floor(i/C), c:i%C, kind:"grass", deco:rnd(DECO.length)}));
+    const dirTo=(a,b)=>DIRS.findIndex(([dr,dc])=>a[0]+dr===b[0]&&a[1]+dc===b[1]);
+    path.forEach((p,i)=>{
+      let m=0; if(i>0) m|=1<<dirTo(p,path[i-1]); if(i<path.length-1) m|=1<<dirTo(p,path[i+1]);
+      Object.assign(cells[key(...p)], {kind: i===0?"start":i===path.length-1?"goal":"road", base:m, rot:0, spin:0});
+    });
+    // turn some road tiles the wrong way
+    shuffle(path.slice(1,-1)).slice(0,L.turn).forEach(p=>{
+      const t=cells[key(...p)], opts=[1,2,3].filter(r=>rotM(t.base,r)!==t.base);
+      t.rot = t.spin = opts[rnd(opts.length)];
+    });
+    // loose decoy tiles
+    shuffle(cells.filter(t=>t.kind==="grass")).slice(0,L.decoy||0).forEach(t=>{
+      Object.assign(t,{kind:"road", decoy:true, base:[5,3,6][rnd(3)], rot:rnd(4)}); t.spin=t.rot;
+    });
+    const P = {R,C,cells,s:key(...s),g:key(...g)};
+    if(!roadRoute(P)) return P;
+  }
+  return null;
+}
+const maskOf = t => rotM(t.base, t.rot);
+function roadRoute(P){ // returns list of cell indexes from start to goal, or null
+  const {R,C,cells} = P, prev = {[P.s]:-1}, q=[P.s];
+  while(q.length){
+    const i=q.shift(), t=cells[i];
+    if(i===P.g){ const out=[]; for(let k=i;k!==-1;k=prev[k]) out.unshift(k); return out; }
+    DIRS.forEach(([dr,dc],d)=>{
+      const r=t.r+dr, c=t.c+dc; if(r<0||c<0||r>=R||c>=C) return;
+      const j=r*C+c, n=cells[j];
+      if(n.kind==="grass" || j in prev) return;
+      if((maskOf(t)>>d&1) && (maskOf(n)>>((d+2)%4)&1)){ prev[j]=i; q.push(j); }
+    });
+  }
+  return null;
+}
+
+function newPuzzle(){
+  stopRoad();
+  const L = ROAD_LEVELS[RG.level];
+  RG.P = buildPuzzle(L); RG.done=false; RG.hinted=false;
+  const friends = Object.keys(CATS.animals.items).filter(k=>k!==RG.lastFriend);
+  RG.friend = RG.lastFriend = friends[Math.floor(Math.random()*friends.length)];
+  drawRoad(); later(()=>say(T().roadGo(nm("animals",RG.friend))), 300);
+  armHint();
+}
+function armHint(){
+  later(()=>{
+    if(RG.done) return;
+    const L=ROAD_LEVELS[RG.level], wrong = RG.P.cells.findIndex(t=>t.kind==="road" && !t.decoy && maskOf(t)!==t.base);
+    if(wrong<0) return;
+    const el = app.querySelector(`.tile[data-i="${wrong}"]`); if(el) el.classList.add("hint");
+    if(!RG.hinted){ RG.hinted=true; say(T().roadHint); }
+  }, RG.hinted ? 6000 : 9000);
+}
+
+function drawRoad(){
+  const P = RG.P, fr = CATS.animals.items[RG.friend], fname = nm("animals",RG.friend), L = ROAD_LEVELS[RG.level];
+  const stars = Array.from({length:ROAD_STARS},(_,i)=>ICON.star(i<RG.stars)).join("");
+  const at = i => `--x:${P.cells[i].c};--y:${P.cells[i].r}`;
+  app.innerHTML = `<div class="bar"><button class="round" id="back" aria-label="Back">${ICON.back}</button>
+     <div class="spacer"></div><button class="pill" id="lvl">${T().level} ${RG.level+1}</button>${langToggle()}</div>
+    <div class="stars" aria-label="${RG.stars} of ${ROAD_STARS}">${stars}</div>
+    <div class="prompt"><button class="big" id="ask" aria-label="Hear again"><span class="mini">${fr.art()}</span>${T().roadFind(fname)}</button></div>
+    <div class="roadarea"><div class="board${RG.done?" done":""}" style="--c:${P.C}">
+      ${P.cells.map((t,i)=>{
+        if(t.kind==="grass") return `<div class="tile"><div class="face">${DECO[t.deco]}</div></div>`;
+        if(t.kind!=="road") return `<div class="tile"><div class="face">${roadSvg(t.base)}</div></div>`;
+        const ok = L.lock && !t.decoy && maskOf(t)===t.base;
+        return `<button class="tile turn${ok?" ok":""}" data-i="${i}" aria-label="Turn road"><div class="face"><div class="spin" style="transform:rotate(${t.spin*90}deg)">${roadSvg(t.base)}</div></div></button>`;
+      }).join("")}
+      <div class="who" id="friend" style="${at(P.g)}">${fr.art()}</div>
+      <div class="who" id="me" style="${at(P.s)}">${GIRL}</div>
+    </div></div>`;
+  wire(()=>{ stopRoad(); home(); }, ()=>{ if(!RG.done) drawRoad(); });
+  app.querySelector("#ask").onclick = () => say(T().roadGo(fname));
+  app.querySelector("#lvl").onclick = () => { hush(); RG.level=(RG.level+1)%ROAD_LEVELS.length; RG.stars=0; store.set("level-road",RG.level); newPuzzle(); };
+  app.querySelectorAll(".tile.turn").forEach(el=>el.onclick=()=>turnTile(el));
+  sizeBoard();
+}
+function sizeBoard(){
+  const area = app.querySelector(".roadarea"), b = app.querySelector(".board"); if(!area||!b) return;
+  const s = Math.floor(Math.min(area.clientWidth/RG.P.C, area.clientHeight/RG.P.R, 190));
+  b.style.setProperty("--s", s+"px");
+}
+function turnTile(el){
+  if(RG.done) return;
+  const L = ROAD_LEVELS[RG.level], i=+el.dataset.i, t=RG.P.cells[i];
+  if(L.lock && !t.decoy && maskOf(t)===t.base){ roadSfx.fit(); return; }
+  t.rot=(t.rot+1)%4; t.spin++;
+  el.querySelector(".spin").style.transform = `rotate(${t.spin*90}deg)`;
+  app.querySelectorAll(".tile.hint").forEach(x=>x.classList.remove("hint"));
+  stopRoad();
+  const fits = !t.decoy && maskOf(t)===t.base;
+  if(fits){ roadSfx.fit(); if(L.lock) el.classList.add("ok"); } else roadSfx.turn();
+  const route = roadRoute(RG.P);
+  if(route) later(()=>win(route), 350); else armHint();
+}
+function win(route){
+  RG.done = true;
+  const P = RG.P, board = app.querySelector(".board"), me = app.querySelector("#me"), fr = app.querySelector("#friend");
+  const fname = nm("animals",RG.friend);
+  board.classList.add("done"); chime();
+  let k = 1;
+  const stepTo = () => {
+    const i = route[k], last = k===route.length-1;
+    me.style.setProperty("--x", P.cells[i].c); me.style.setProperty("--y", P.cells[i].r);
+    if(last){ me.style.setProperty("--o", P.cells[route[k-1]].c < P.cells[i].c ? -.22 : P.cells[route[k-1]].c > P.cells[i].c ? .22 : -.22); fr.style.setProperty("--o", me.style.getPropertyValue("--o")*-1); }
+    me.classList.remove("step"); void me.offsetWidth; me.classList.add("step"); roadSfx.step();
+    if(!last){ k++; later(stepTo, 480); }
+    else later(meet, 500);
+  };
+  later(stepTo, 500);
+  function meet(){
+    me.classList.add("happy"); fr.classList.add("happy");
+    const h=document.createElement("div"); h.className="heart"; h.innerHTML=HEART;
+    h.style.cssText=`--x:${P.cells[P.g].c};--y:${P.cells[P.g].r}`; board.appendChild(h);
+    burst(); const ms = CATS.animals.items[RG.friend].call(); say(T().roadWin(fname), ms+200);
+    RG.stars++;
+    const s = app.querySelector(".stars"); if(s) s.innerHTML = Array.from({length:ROAD_STARS},(_,i)=>ICON.star(i<RG.stars)).join("");
+    later(()=>{
+      if(RG.stars>=ROAD_STARS){
+        RG.stars=0; burst(); later(burst,400);
+        if(RG.level<ROAD_LEVELS.length-1){ RG.level++; store.set("level-road",RG.level); showUp(T().up); say(T().up); }
+        else { showUp("★"); say(T().done); }
+        later(newPuzzle, 3000);
+      } else newPuzzle();
+    }, ms+3200);
+  }
+}
+
+addEventListener("resize", ()=>{ const g=app.querySelector(".grid"); if(g) g.style.setProperty("--cols", cols(g.children.length)); sizeBoard(); });
 home();
 })();
 </script>
